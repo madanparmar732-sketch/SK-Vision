@@ -11,7 +11,19 @@ async function boot(){
   });
   postMessage({ready:true,engine});
 }
-onmessage=({data:{bitmap,time}})=>{
+let surface,ctx;
+onmessage=({data:{bitmap,frame,time,width,height}})=>{
+  if(frame){
+    try{
+      if(!surface||surface.width!==width||surface.height!==height){
+        surface=new OffscreenCanvas(width,height);
+        ctx=surface.getContext('2d',{alpha:false});
+      }
+      ctx.drawImage(frame,0,0,width,height);
+      bitmap=surface.transferToImageBitmap();
+    }catch{postMessage({retryBitmap:true});return}
+    finally{frame.close()}
+  }
   try{
     const {landmarks,handednesses}=model.detectForVideo(bitmap,time);
     postMessage({landmarks,handednesses,time});

@@ -73,8 +73,6 @@ body.focused .pctl{display:none}
 #grid button i{transition:transform .14s,box-shadow .14s}
 #grid button.hover i,#grid button:focus-visible i{transform:scale(1.12);box-shadow:0 0 0 3px #fff,0 0 22px #bdeaff99}
 #grid button.hover{background:none}
-#palm{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);z-index:6;min-height:42px;background:#effaff;color:#101c33;font:600 14px system-ui}
-#palm[hidden]{display:none}
 #mix{width:100%;accent-color:#abe7ff;height:30px}
 #menu label{font-size:14px}
 #tips p{font-size:15px}
@@ -82,3 +80,31 @@ body.focused .pctl{display:none}
 #sheet header button.hover,#dock button.hover{outline:2px solid #fff}
 #sheet #practice{padding:0 20px;background:#c9edff;color:#152238}
 #reps{font:500 14px system-ui;color:#b8f4d2}
+#cursor{position:fixed;top:-8px;left:-8px;z-index:8;width:16px;height:16px;border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px #132232aa,0 2px 6px #0006;pointer-events:none;background:#ffffff4a;will-change:transform}
+#cursor.hot{background:#82ffe3;box-shadow:0 0 0 6px #8bf4ea42}
+#cursor.pressed{background:#fff;border-color:#48caa5}
+#dock button[hidden],#cursor[hidden]{display:none}
+#home{top:48%;border-radius:30px;padding:17px 16px 24px;background:linear-gradient(145deg,#283748f7,#101723f7);text-align:left}
+#home header{display:flex;align-items:center;justify-content:space-between;padding-left:9px}
+#home h2{font-size:25px;letter-spacing:-.8px;margin:0}
+#home header button{padding:0;width:40px;min-height:40px;font:24px system-ui}
+#home p{margin:3px 9px 21px;color:#bfe0e7}
+#grid{row-gap:20px}
+#grid i{border-radius:31%;box-shadow:inset 0 1px 2px #ffffff77,0 4px 9px #0002}
+#grid button{font-size:12px}
+#dock{border-radius:26px;gap:2px;background:linear-gradient(160deg,#263349f5,#101724fa);padding:6px}
+#dock button{width:clamp(46px,15vw,68px);border-radius:20px;min-height:55px;font-size:11px}
+#dock button:first-child{background:#a8f4e0;color:#103830}
+#dock button[aria-pressed=true]:not(.lit){color:#91f3dc}
+#dock button[aria-pressed=false]:not([data-act=torch]){background:#ffffff17}
+#dock button.lit{background:#ffe382;color:#392a00}
+#chip{font-size:12px;background:#101927d9}
+#performance{color:#a8f4e0;font-size:13px}
+#toast{top:auto;bottom:max(94px,calc(env(safe-area-inset-bottom) + 84px));font-size:14px}
+#menu button{min-height:43px;font:500 14px system-ui;padding:0 15px}
+@media(max-height:500px){
+ #home{padding:10px 12px;max-height:calc(100% - 126px);top:46%}
+ #home header{display:none}
+ #grid{row-gap:10px}
+ #dock button{min-height:43px}
+}

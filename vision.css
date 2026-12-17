@@ -56,3 +56,29 @@ body{touch-action:none}#home,#menu,#start{touch-action:pan-y}#chip i{background:
 #home[hidden],#sheet[hidden],#online[hidden],#preview[hidden],#float[hidden]{display:none}
 #toast{top:48px}
 @media(max-height:500px){#home p{display:none}#sheet{inset:5px 12px 72px;max-height:none}#dock button{min-height:45px}#sheet header{float:right;margin-left:8px}#appName{display:none}#entry{width:calc(100% - 100px)}#hint{margin:4px 0}#preview{height:55dvh}}
+.panel .grab{height:12px}
+.panel .grab:after{display:none}
+.panel .pctl{left:50%;top:calc(100% + 9px);right:auto;width:248px;gap:5px;align-items:center;justify-content:center;transform-origin:top center;touch-action:none}
+.panel .pctl button{display:grid;place-items:center;min-height:40px;height:40px;width:40px;font:500 22px system-ui;background:#182136ed;border:1px solid #ffffff50;box-shadow:0 4px 12px #0003;touch-action:none}
+.pctl svg{width:18px;height:18px}
+.panel .pctl [data-grip=move]{width:68px;cursor:grab}
+.pctl i{width:45px;height:5px;background:white;border-radius:8px}
+.panel .pctl [data-grip=size]{cursor:nwse-resize}
+.panel.locked [data-grip]{opacity:.45;cursor:default}
+.panel .pctl [aria-pressed=true],.panel .pctl .hover,.panel.held .pctl [data-grip]{background:#d4f1ff;color:#132944}
+.pctl .hover i,.held .pctl i{background:#132944}
+body.focused .pctl{display:none}
+#flatBar{bottom:max(12px,env(safe-area-inset-bottom));top:auto;width:max-content;padding:6px;border-radius:50px}
+#flatBar button{font:600 14px system-ui;min-height:42px}
+#grid button i{transition:transform .14s,box-shadow .14s}
+#grid button.hover i,#grid button:focus-visible i{transform:scale(1.12);box-shadow:0 0 0 3px #fff,0 0 22px #bdeaff99}
+#grid button.hover{background:none}
+#palm{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);z-index:6;min-height:42px;background:#effaff;color:#101c33;font:600 14px system-ui}
+#palm[hidden]{display:none}
+#mix{width:100%;accent-color:#abe7ff;height:30px}
+#menu label{font-size:14px}
+#tips p{font-size:15px}
+#tips b{color:#b5eeff}
+#sheet header button.hover,#dock button.hover{outline:2px solid #fff}
+#sheet #practice{padding:0 20px;background:#c9edff;color:#152238}
+#reps{font:500 14px system-ui;color:#b8f4d2}

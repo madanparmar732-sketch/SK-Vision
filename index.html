@@ -101,7 +101,7 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 #go{width:100%;min-height:58px;font-size:19px;background:var(--acc);color:#001018;border:0}
 #st{margin-top:14px;font-size:15px;color:#9fe9ff;min-height:22px}
 </style>
-<link rel="stylesheet" href="vision.css?v=3">
+<link rel="stylesheet" href="vision.css?v=4">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/renderers/CSS3DRenderer.js":"./vendor/CSS3DRenderer.js"}}</script>
 </head>
 <body>
@@ -112,7 +112,7 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 <canvas id="fx"></canvas>
 <canvas id="hands"></canvas>
 
-<div id="hud">
+<div id="hud"><button id="palm" data-act="palmHome" hidden>Pinch for Home</button>
   <div id="chip"><i id="dot"></i><span id="chipT">Starting…</span></div>
   <div class="tbar" id="drawBar" hidden>
     <button class="sw sel" data-act="col" data-c="#5ee0ff" style="background:#5ee0ff"></button>
@@ -121,14 +121,15 @@ button.sel{border-color:var(--acc);color:var(--acc)}
     <button class="sw" data-act="col" data-c="#7dff6a" style="background:#7dff6a"></button>
     <button data-act="penMode" id="penB">✎ Free</button><button data-act="undo">Undo</button><button data-act="clearDraw">Clear</button><button data-act="exitMode">Done</button>
   </div>
-  <div class="tbar" id="flatBar" hidden><span style="align-self:center;padding:0 8px;font-weight:600">Touch mode: tap inside the player with your finger</span><button data-act="flatOff" class="kgo">Done</button></div>
+  <div class="tbar" id="flatBar" hidden><button data-act="flatOff">Back to windows</button></div>
   <div class="tbar" id="gameBar" hidden>
     <span id="score">0 · 60s</span><button data-act="exitMode">Quit game</button>
   </div>
   <div id="toast"></div>
   <div id="ring" hidden></div>
   <div id="menu" hidden>
-    <div class="row"><button data-act="snap">Snapshot</button><button data-act="guide">Hand controls</button><button data-act="close">Done</button></div><div class="row"><button data-act="pauseHands">Pause tracking</button><button data-act="leave">End session</button></div><div class="row"><button data-act="motion">Motion: Off</button><button data-act="dual">Hands: 1</button><button data-act="sound">Video sound</button></div><h3>Play</h3>
+    <div class="row"><button data-act="snap">Snapshot</button><button data-act="guide">Hand controls</button><button data-act="close">Done</button></div><div class="row"><button data-act="pauseHands">Pause tracking</button><button data-act="leave">End session</button></div><div class="row"><button data-act="motion">Motion: Off</button><button data-act="dual">Hands: 1</button><button data-act="sound">Video sound</button></div><div class="row"><button data-act="dwell">Point + hold: On</button></div>
+<label>Room ↔ Space<input id="mix" type="range" min="0" max="100" value="0"></label><h3>Play</h3>
     <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
     <h3>World</h3>
     <div class="row"><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
@@ -153,9 +154,13 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 <iframe id="preview" title="App content" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
 </form>
 <div id="tips" hidden>
+<button id="practice" data-act="practice">Practice • Pinch here</button><span id="reps" aria-live="polite"></span>
 <p><b>Tap</b> an app to open. Use <b>Open ↗</b> if a site blocks the preview. <b>Float</b> puts the player in your space.</p>
-<p><b>Hand control</b> • Point at a button until the circle fills, or pinch thumb and index once. Tap inside videos with your finger.</p>
-<p><b>Move</b> • Drag a window edge or hold a pinch. Use + / − to resize. Center brings windows back.</p>
+<p><b>Select</b> • Point your index finger at an icon. When it lights up, pinch thumb and index together. For pinch only, turn off Point + hold in Controls.</p>
+<p><b>Home</b> • Show an open hand until the Home label appears, then pinch. Or tap Apps.</p>
+<p><b>Windows</b> • Pinch and drag the bar below a window to move it. Drag ⤡ to resize. Touch works too.</p>
+<p><b>Focus</b> • Tap ⛶ to isolate one window. The lock prevents accidental dragging. Center rearranges every window.</p>
+<p><b>Space</b> • Slide Room ↔ Space in Controls to blend your surroundings with the stars.</p>
 <p><b>Air draw</b> • Drag or pinch to draw. Tap Done to exit.</p>
 <p><b>Speed</b> • Pause tracking in Controls for touch only. Torch needs a supported rear camera.</p>
 </div>
@@ -382,7 +387,7 @@ function layout(){
   place(clock, f.clone().applyAxisAngle(UP, 0.6).add(new THREE.Vector3(0, .22, 0)), clock.userData.dist);
   place(wx, f.clone().applyAxisAngle(UP, 0.6).add(new THREE.Vector3(0, -.2, 0)), wx.userData.dist);
 }
-function resizeP(o, k){ o.userData.dist = THREE.MathUtils.clamp(o.userData.dist * k, 420, 3000); place(o, o.position.clone(), o.userData.dist); }
+function resizeP(o, k){if(o.userData.locked)return; o.userData.dist = THREE.MathUtils.clamp(o.userData.dist * k, 420, 3000); place(o, o.position.clone(), o.userData.dist); }
 
 /* ---------- weather (Open-Meteo, no key) ---------- */
 const WMO = c => c === 0 ? ['☀️', 'Clear'] : c <= 2 ? ['⛅', 'Partly cloudy'] : c === 3 ? ['☁️', 'Cloudy'] : c <= 48 ? ['🌫️', 'Fog'] :
@@ -464,8 +469,10 @@ function drawEnv(){
   }
   ex.globalAlpha = 1;
 }
-function setWorld(m){
-  dirty=true; world = m; const switcher=$('#dock [data-act=worldT]');if(switcher)switcher.lastChild.textContent=m==='room'?'Space':'Room';cam.style.opacity = m === 'room' ? 1 : 0; env.style.display = m === 'space' ? 'block' : 'none';
+$('#mix').oninput=e=>{const n=Number(e.target.value);setWorld(n?'space':'room',n)};
+function setWorld(m,amount=m==='space'?100:0){
+  $('#mix').value=amount;env.style.opacity=amount/100;
+  dirty=true; world = m; const switcher=$('#dock [data-act=worldT]');if(switcher)switcher.lastChild.textContent=m==='room'?'Space':'Room';cam.style.opacity = amount===100?0:1; env.style.display = m === 'space' ? 'block' : 'none';
   $('#bRoom').classList.toggle('sel', m === 'room'); $('#bSpace').classList.toggle('sel', m === 'space');
 }
 
@@ -898,6 +905,7 @@ Object.assign(acts,{
 });
 
 function run(b){
+  clearPalm();aimTarget=null;
   windowDirty=true;
   const key=b.dataset.act;
   if(key!=='torch' && b.closest('#dock')&&!sheet.hidden){closeSheet();if(key==='home'){home.hidden=false;return}}
@@ -934,19 +942,32 @@ function panelAt(x, y){
 }
 let drag = null;  // {kind:'panel'|'obj', o, ...}
 function startDrag(kind, o, x, y){
+  if(kind==='panel'&&o.userData.locked)return;
   if (kind === 'panel'){ const c = scrOf(o.position); drag = {kind, o, ox: c[0] - x, oy: c[1] - y, span0: 0}; o.element.classList.add('held'); }
   else { drag = {kind, o, x0: x, y0: y, ry: o.rotation.y, rx: o.rotation.x, span0: 0}; o.userData.spin = false; }
 }
 function endDrag(){
   if (!drag) return;
-  if (drag.kind === 'panel') drag.o.element.classList.remove('held'); else setTimeout(((o) => () => o.userData.spin = true)(drag.o), 2500);
+  if (drag.kind !== 'obj') drag.o.element.classList.remove('held'); else setTimeout(((o) => () => o.userData.spin = true)(drag.o), 2500);
   drag = null;
 }
 function dragTo(x, y){
-  if (drag.kind === 'panel') place(drag.o, rayDir(x + drag.ox, y + drag.oy), drag.o.userData.dist);
+  if(drag.kind==='size'){
+    const {o,cx,cy,d,r}=drag;
+    const ratio=Math.hypot(x-cx,y-cy)/r;
+    const min=focal()*Math.max(o.element.offsetWidth/(W*.96),(o.element.offsetHeight+80)/Math.max(150,H-160));
+    const max=Math.max(min,focal()*o.element.offsetWidth/Math.min(W*.65,230));
+    const depth=THREE.MathUtils.clamp(d/Math.max(.1,ratio),min,max);
+    o.userData.dist=depth;o.position.setLength(depth);windowDirty=true;return;
+  }
+  if (drag.kind === 'panel'){
+    const px=THREE.MathUtils.clamp(x+drag.ox,40,W-40),py=THREE.MathUtils.clamp(y+drag.oy,40,H-100);
+    place(drag.o,rayDir(px,py),drag.o.userData.dist);
+    if(!motionEnabled)drag.o.quaternion.copy(camera.quaternion);
+  }
   else { drag.o.rotation.y = drag.ry + (x - drag.x0) * .012; drag.o.rotation.x = drag.rx + (y - drag.y0) * .012; }
 }
-function twoHandScale(span){
+function twoHandScale(span){if(drag.kind==='size')return;
   if (!drag.span0){ drag.span0 = span; drag.d0 = drag.kind === 'panel' ? drag.o.userData.dist : drag.o.scale.x; }
   const k = span / drag.span0;
   if (drag.kind === 'panel') drag.o.userData.dist = THREE.MathUtils.clamp(drag.d0 / k, 420, 3000);
@@ -954,8 +975,14 @@ function twoHandScale(span){
 }
 /* finger fallback on screens and objects */
 let touchDrag = false;
-document.addEventListener('dblclick', e => { if (e.target.closest('[data-act],input,iframe')) return; const p = e.target.closest('.panel'); if (p) focusToggle(p._obj); });
+document.addEventListener('dblclick', e => { if (e.target.closest('[data-act],[data-grip],input,iframe')) return; const p = e.target.closest('.panel'); if (p) focusToggle(p._obj); });
 document.addEventListener('pointerdown', e => {
+  const grip=e.target.closest('[data-grip]');
+  if(grip && !drag && mode==='ui'){
+    touchDrag=beginGrip(grip,e.clientX,e.clientY);
+    if(touchDrag)grip.setPointerCapture(e.pointerId);
+    e.preventDefault();return
+  }
   if (e.target.closest('[data-act],input,iframe,#menu,.tbar,#home,#dock,#sheet')) return;
   if(mode==='draw'){
     const pts=[penPoint(e.clientX,e.clientY,110)];
@@ -979,7 +1006,7 @@ document.addEventListener('pointerdown', e => {
   }
   if(mode!=='ui'||flatO)return;
   const p = e.target.closest('.panel');
-  if (p) startDrag('panel', p._obj, e.clientX, e.clientY);
+  if (p){if(p._obj.userData.locked)return;startDrag('panel', p._obj, e.clientX, e.clientY);}
   else { const o = objAt(e.clientX, e.clientY); if (!o) return; startDrag('obj', o, e.clientX, e.clientY); }
   touchDrag = true; e.preventDefault();
 });
@@ -1045,19 +1072,23 @@ function track(now){
       hl.postMessage({bitmap,time:now},[bitmap]);
     }).catch(err=>{if(hl===sender)failTracking(err)});
 }
+let palmUntil=0,aimUntil=0,aimTarget=null,quietUntil=0;
+const palmButton=$('#palm');
+function clearPalm(){palmUntil=0;palmT=0;palmButton.hidden=true}
 const cur = {x: 0, y: 0, on: false};
 let pinching = false, hoverEl = null, pend = null;
 let palmT = 0, palmPos = null, palmLock = false, fistT = 0;
 let dwellEl = null, dwellT = 0, dwellDone = null;
 const dwellNeed = () => hoverEl && hoverEl.classList.contains('key') ? .38 : hoverEl && hoverEl.classList.contains('app') ? .4 : .55;
 function pick(x, y){
-  const el = document.elementFromPoint(x, y), b = el ? el.closest('[data-act]') : null;
+  const el = document.elementFromPoint(x, y), b = el ? el.closest('[data-act],[data-grip]') : null;
+  if(b && !b.closest('#hud') && (!home.hidden||!menu.hidden||!sheet.hidden))return null;
   if (b && mode !== 'ui' && !b.closest('#hud')) return null;   // drawing/game: screens ignore your hand
   return b;
 }
 function setHover(el){ if (el === hoverEl) return; hoverEl && hoverEl.classList.remove('hover'); hoverEl = el; el && el.classList.add('hover'); }
 let lastPinch = {o: null, t: 0}, playTimer = 0;
-function focusToggle(o){ windowDirty=true;
+function focusToggle(o){ if(o.userData.locked)return;windowDirty=true;
   if (o.userData.prev){
     const p = o.userData.prev; o.userData.dist = p.d; o.position.copy(p.pos); o.lookAt(0, 0, 0); o.userData.prev = null; toast('Sent back');
   } else {
@@ -1066,8 +1097,14 @@ function focusToggle(o){ windowDirty=true;
   }
 }
 function pinchStart(size){
+  if(touchDrag)return;
+  const nowMs=performance.now();
+  if(nowMs<palmUntil){clearPalm();pinching=true;goHome();return}
+  if(nowMs<quietUntil){pinching=true;return}
   pinching = true;
-  const t = hoverEl?.getClientRects().length ? hoverEl : pick(cur.x, cur.y);        // sticky: use what you were aiming at before fingers closed
+  const t=aimTarget?.getClientRects().length && nowMs<aimUntil ? aimTarget : pick(cur.x,cur.y);
+  aimTarget=null;
+  if(t?.dataset.grip){beginGrip(t,cur.x,cur.y);return}
   if (t){ run(t); return; }
   if(!sheet.hidden||!home.hidden||!menu.hidden)return;
   if (mode === 'draw'){
@@ -1080,12 +1117,12 @@ function pinchStart(size){
   if (o){ startDrag('obj', o, cur.x, cur.y); return; }
   const p = panelAt(cur.x, cur.y), now = performance.now();
   if (p && lastPinch.o === p && now - lastPinch.t < 450){ clearTimeout(playTimer); lastPinch = {o: null, t: 0}; focusToggle(p); return; }
-  if (p){ pend = {o: p, x: cur.x, y: cur.y, t: now, video: p === vid}; lastPinch = {o: p, t: now}; }
+  if (p&&!p.userData.locked){ pend = {o: p, x: cur.x, y: cur.y, t: now, video: p === vid}; lastPinch = {o: p, t: now}; }
 }
 function pinchEnd(){
   pinching = false;
   if (pend && !drag && pend.video && performance.now() - pend.t < 350) playTimer = setTimeout(() => acts.play(), 380);
-  pend = null; stroke = null; endDrag();
+  pend = null; stroke = null; if(!touchDrag)endDrag();
 }
 /* left/right hands (labels checked on iPhone back camera).
    handCfg.pointer = which hand drives the cursor; more roles can be assigned later. */
@@ -1104,17 +1141,19 @@ function drawHand(P, size){
     hx.fillStyle = '#001018'; hx.font = '700 15px -apple-system,system-ui,sans-serif'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.fillText(P.side, x, y + 1);
   }
 }
+let mappedResult=null,mappedPoints=null,mappedW=0,mappedH=0;
 function handle(dt){
   hx.clearRect(0, 0, W, H);
   const hd = (res && (res.handednesses || res.handedness)) || [];
-  const hands = ((res && res.landmarks) || []).map((lm, i) => {
+  const hands = mappedPoints && mappedResult===res && mappedW===W && mappedH===H ? mappedPoints : ((res && res.landmarks) || []).map((lm, i) => {
     const P = lm.map(toScr), n = hd[i] && hd[i][0] && hd[i][0].categoryName;
     P.side = n ? (((n === 'Left') !== swapLR) ? 'L' : 'R') : '?'; return P;
   });
+  mappedPoints=hands;mappedResult=res;mappedW=W;mappedH=H;
   hands.sort((a, b) => (b.side === handCfg.pointer) - (a.side === handCfg.pointer));
   sides = hands.map(h => h.side).sort().join('+');
   if (!hands.length){
-    if (pinching){pend=null;pinchEnd()} cur.on = false; palmT = 0; palmLock = false; dwellT = 0; setHover(null); sides = '';
+    clearPalm();aimTarget=null;dwellDone=null;if (pinching){pend=null;pinchEnd()} cur.on = false; palmT = 0; palmLock = false; dwellT = 0; setHover(null); sides = '';
     if (ringOn){ ringKeep -= dt; if (ringKeep <= 0) hideRing(); }
     for (const o of panels) o.element.classList.remove('aim');
     return [];
@@ -1140,20 +1179,24 @@ function handle(dt){
       else { const [lx, ly] = scrOf(strokeWorld(stroke, stroke.pts[stroke.pts.length - 1])); if (Math.hypot(lx - cur.x, ly - cur.y) > 3) stroke.pts.push(np); }
     }
   }
-  if (drag && pinching){
+  if (drag && pinching && !touchDrag){
     const H2 = hands[1];
     if (H2 && dist(H2[4], H2[8]) / (dist(H2[0], H2[9]) || 1) < .36) twoHandScale(Math.max(30, dist([cur.x, cur.y], [(H2[4][0] + H2[8][0]) / 2, (H2[4][1] + H2[8][1]) / 2])));
     else drag.span0 = 0;
     dragTo(cur.x, cur.y);
   }
-  if (!pinching) setHover(pick(cur.x, cur.y));
-  const over = home.hidden && sheet.hidden && menu.hidden && !pinching && mode === 'ui' && !hoverEl && panelAt(cur.x, cur.y);
+  if(!pinching){
+    const candidate=pick(cur.x,cur.y);
+    if(pd>.52 && candidate){aimTarget=candidate;aimUntil=performance.now()+170}
+    setHover(candidate || (performance.now()<aimUntil?aimTarget:null));
+  }
+  const over = home.hidden && sheet.hidden && menu.hidden && !pinching && mode === 'ui' && !hoverEl && document.elementFromPoint(cur.x,cur.y)?.closest('.panel')?._obj;
   for (const o of panels) o.element.classList.toggle('aim', o === over || (drag && drag.o === o));
 
   // point-and-hold to click
-  if (pointing && !pinching && hoverEl && hoverEl !== dwellDone){
+  if (dwellEnabled && hoverEl?.dataset.act!=='practice' && pointing && !pinching && hoverEl?.dataset.act && hoverEl !== dwellDone && performance.now()>quietUntil){
     if (hoverEl === dwellEl) dwellT += dt; else { dwellEl = hoverEl; dwellT = 0; }
-    if (dwellT > dwellNeed()){ run(hoverEl); dwellDone = hoverEl; dwellT = 0; }
+    if (dwellT > dwellNeed()){ run(hoverEl);quietUntil=performance.now()+450; dwellDone = hoverEl; dwellT = 0; }
   } else { dwellT = 0; if (hoverEl !== dwellDone) dwellDone = null; if (!hoverEl) dwellDone = null; }
 
   // fist (all four fingers curled) closes the app ring and the settings menu
@@ -1163,30 +1206,37 @@ function handle(dt){
   const isOpen = Q => { const sz = dist(Q[0], Q[9]) || 1, e2 = (t, p) => dist(Q[0], Q[t]) > dist(Q[0], Q[p]) * 1.12;
     return dist(Q[4], Q[8]) / sz > .6 && [[8, 6], [12, 10], [16, 14], [20, 18]].every(([t, p]) => e2(t, p)); };
   const PH = hands.find(h => h !== P && isOpen(h)) || (isOpen(P) && !pinching ? P : null);
-  if (PH){
+  if (PH && !touchDrag){
     const psz = dist(PH[0], PH[9]) || 1;
     if (palmPos && dist(palmPos, PH[9]) < psz * .35) palmT += dt; else { palmT = 0; palmPos = PH[9]; }
-    if (palmT>.85 && !palmLock && mode==='ui' && sheet.hidden && menu.hidden && !flatO){home.hidden=false;palmLock=true}
+    if(palmT>.45 && !pinching && home.hidden && mode==='ui' && !flatO){
+      palmUntil=performance.now()+550;
+      palmButton.hidden=false;
+      palmButton.style.left=THREE.MathUtils.clamp(PH[9][0],86,W-86)+'px';
+      palmButton.style.top=THREE.MathUtils.clamp(PH[9][1],70,H-100)+'px';
+    }
     if (ringOn){ ringAt(PH[9][0], PH[9][1] - psz * .3); ringKeep = 2.5; }
   } else {
     palmT = 0; palmPos = null;palmLock=false;
     if (ringOn){ ringKeep -= dt; if (ringKeep <= 0) hideRing(); }
   }
 
+  if(performance.now()>palmUntil)palmButton.hidden=true;
   // ray + cursor
   const hot = !!hoverEl || pinching || !!over;
-  const g = hx.createLinearGradient(P[0][0], P[0][1], cur.x, cur.y);
+  if(showSkel){const g = hx.createLinearGradient(P[0][0], P[0][1], cur.x, cur.y);
   g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, hot ? 'rgba(94,224,255,.95)' : 'rgba(255,255,255,.8)');
   if (!pointing){ hx.strokeStyle = g; hx.lineWidth = 3; hx.beginPath(); hx.moveTo(...P[0]); hx.lineTo(cur.x, cur.y); hx.stroke(); }
-  hx.beginPath(); hx.arc(cur.x, cur.y, pinching ? 9 : pointing ? 11 : 15, 0, 7);
+  }
+  hx.beginPath(); hx.arc(cur.x, cur.y, pinching ? 6 : pointing ? 8 : 10, 0, 7);
   hx.lineWidth = 3; hx.strokeStyle = mode === 'draw' ? penColor : hot ? '#5ee0ff' : '#fff'; hx.stroke();
   if (pinching){ hx.fillStyle = mode === 'draw' ? penColor : '#5ee0ff'; hx.fill(); }
   if (dwellT > .03){
     hx.beginPath(); hx.arc(cur.x, cur.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, dwellT / dwellNeed()));
     hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 5; hx.stroke();
   }
-  if (palmT > .05 && !ringOn && palmPos){
-    hx.beginPath(); hx.arc(palmPos[0], palmPos[1], size * .7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, palmT / .9));
+  if (palmT > .05 && !ringOn && palmPos && home.hidden && mode==='ui' && !flatO){
+    hx.beginPath(); hx.arc(palmPos[0], palmPos[1], size * .7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, palmT / .45));
     hx.strokeStyle = '#5ee0ff'; hx.lineWidth = 6; hx.stroke();
   }
   return hands.map(h => h[8]);   // fingertips, for the pop game
@@ -1196,28 +1246,92 @@ function handle(dt){
 const LKEY = 'skv-layout-v2';
 let keepDraw = false; try { keepDraw = localStorage.getItem('skv-keepdraw') === '1'; } catch {}
 const NAMED = {vid, info, clock, wx, web, kb, stocks, sp, ps};
-for (const o of panels) o.element.insertAdjacentHTML('beforeend', '<div class="pctl"><button data-act="dismiss" aria-label="Close window">×</button><button data-act="pSmall" aria-label="Smaller">−</button><button data-act="pBig" aria-label="Bigger">+</button></div>');
+for(const o of panels){
+ o.element.insertAdjacentHTML('beforeend',`
+  <div class="pctl">
+   <button data-act="dismiss" aria-label="Close window">×</button>
+   <button data-act="fix" aria-label="Lock window" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>
+   <button data-grip="move" aria-label="Move window"><i></i></button>
+   <button data-act="focus" aria-label="Focus window">⛶</button>
+   <button data-grip="size" aria-label="Resize window">⤡</button>
+  </div>`);
+}
+function setLock(o,v){
+ o.userData.locked=v;
+ o.element.classList.toggle('locked',v);
+ const b=q(o,'[data-act=fix]');
+ b.setAttribute('aria-pressed',String(v));b.setAttribute('aria-label',v?'Unlock window':'Lock window');
+}
+function fitBars(){
+ for(const o of panels){
+  if(o.element.hidden)continue;
+  const z=-tv.copy(o.position).applyMatrix4(camera.matrixWorldInverse).z;
+  if(z<1)continue;
+  const s=Math.min(z/focal(),o.element.offsetWidth/254);
+  const bar=q(o,'.pctl'),t='translateX(-50%) scale('+s.toFixed(3)+')';
+  if(bar.style.transform!==t)bar.style.transform=t;
+ }
+}
+function beginGrip(b,x,y){
+ const o=b.closest('.panel')._obj;
+ if(o.userData.locked){toast('Tap the lock to move this window');return false}
+ if(b.dataset.grip==='move')startDrag('panel',o,x,y);
+ else{
+   const [cx,cy]=scrOf(o.position);
+   drag={kind:'size',o,cx,cy,d:o.userData.dist,r:Math.max(20,Math.hypot(x-cx,y-cy))};
+   o.element.classList.add('held');
+ }
+ return true
+}
+function goHome(){
+ clearPalm();aimTarget=null;
+ if(flatO)flatOff();
+ if(!sheet.hidden)closeSheet();
+ if(mode!=='ui')setMode('ui');
+ hideRing();toggleMenu(false);home.hidden=false;
+}
+Object.assign(acts,{
+ fix(b){const o=b.closest('.panel')._obj;setLock(o,!o.userData.locked);toast(o.userData.locked?'Move and resize locked':'Window unlocked')},
+ focus(b){flatOn(b.closest('.panel')._obj)},
+ dwell(b){
+   dwellEnabled=!dwellEnabled;dwellT=0;
+   b.textContent=dwellEnabled?'Point + hold: On':'Pinch only';
+   try{localStorage.setItem('sk-dwell',String(dwellEnabled))}catch{}
+   refreshHint();
+ },
+ practice(){const n=Number($('#practice').dataset.n||0)+1;$('#practice').dataset.n=n;$('#reps').textContent='  ✓ '+n+' selected';},
+ palmHome:goHome
+});
+let dwellEnabled=true;
+try{dwellEnabled=localStorage.getItem('sk-dwell')!=='false'}catch{}
+function refreshHint(){
+ $('#home p').textContent=dwellEnabled?'Point and pinch, hold still, or tap an app.':'Point at an app, then pinch or tap.';
+ $('[data-act=dwell]').textContent=dwellEnabled?'Point + hold: On':'Pinch only';
+}
+refreshHint();
 let homeYaw = 0;
 const yawOf = v => Math.atan2(-v.x, -v.z);
 const rel = v => v.clone().applyAxisAngle(UP, -homeYaw).toArray().map(n => Math.round(n));
 const abs = a => new THREE.Vector3().fromArray(a).applyAxisAngle(UP, homeYaw);
 function saveLayout(){
   try {
-    const L = {world, yt: ytId, web: webHist[webHist.length - 1] || '', st: q(stocks, '.stf').getAttribute('src') || '', panels: {}, objs: [], strokes: []};
-    for (const [k, o] of Object.entries(NAMED)) L.panels[k] = {p: rel(o.position), d: Math.round(o.userData.dist), h: !!o.element.hidden};
+    const L = {w:W,h:H,motion:motionEnabled,world,mix:Number($('#mix').value), yt: ytId, web: webHist[webHist.length - 1] || '', st: q(stocks, '.stf').getAttribute('src') || '', panels: {}, objs: [], strokes: []};
+    for (const [k, o] of Object.entries(NAMED)) L.panels[k] = {p: rel(o.position), d: Math.round(o.userData.dist), locked:!!o.userData.locked,h: !!o.element.hidden};
     L.objs = objects.map(o => ({k: o.userData.kind, p: rel(o.position), s: +o.scale.x.toFixed(2), r: [+o.rotation.x.toFixed(2), +o.rotation.y.toFixed(2)]}));
     const keyOf = o => Object.keys(NAMED).find(k => NAMED[k] === o);
     L.strokes = !keepDraw ? [] : strokes.slice(-80).map(s => s.panel ? {c: s.c, on: keyOf(s.panel), pts: s.pts.map(v => v.toArray().map(n => Math.round(n)))} : {c: s.c, pts: s.pts.map(rel)});
     localStorage.setItem(LKEY, JSON.stringify(L));
   } catch {}
 }
+let sameView=false;
 function restoreLayout(){
   homeYaw = yawOf(flatFwd());
   let L = null; try { L = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch {}
   if (!L) return false;
+  sameView=!L.motion&&W===L.w&&H===L.h;
   for (const [k, v] of Object.entries(L.panels || {})){
     const o = NAMED[k]; if (!o || !v.p) continue;
-    o.userData.dist = v.d || o.userData.dist; o.position.copy(abs(v.p)); o.lookAt(0, 0, 0); o.element.hidden = !!v.h;
+    o.userData.dist = v.d || o.userData.dist; o.position.copy(abs(v.p)); o.lookAt(0, 0, 0); if(sameView)o.quaternion.copy(camera.quaternion);o.element.hidden = !!v.h;setLock(o,!!v.locked);
   }
   $('#bWx').textContent = wx.element.hidden ? 'Show weather' : 'Hide weather';
   if (!web.element.hidden && L.web){ webHist.push(L.web); q(web, '.wf').src = L.web; q(web, '.wOpen').href = L.web; }
@@ -1227,7 +1341,7 @@ function restoreLayout(){
   if(gl) for (const d of L.objs || []){ const g = addObject(d.k); g.position.copy(abs(d.p)); g.scale.setScalar(d.s || .7); g.rotation.set(d.r[0], d.r[1], 0); }
   $('#bKeep').textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off');
   if (keepDraw) for (const s of L.strokes || []){ if (s.on){ if (NAMED[s.on]) strokes.push({c: s.c, panel: NAMED[s.on], pts: s.pts.map(a => new THREE.Vector3().fromArray(a))}); } else strokes.push({c: s.c, pts: s.pts.map(abs)}); }
-  setWorld(L.world === 'space' ? 'space' : 'room');
+  setWorld(L.world === 'space' ? 'space' : 'room',L.mix);
   home.hidden=panels.some(p=>!p.element.hidden);
   return true;
 }
@@ -1236,14 +1350,14 @@ function restoreLayout(){
 let flatO = null, flatSaved = null;
 function flatOn(o){
   if (flatO) flatOff();
-  dock.hidden=true; flatO = o; o.element.hidden = false; hideRing(); toggleMenu(false);
+  document.body.classList.add('focused');dock.hidden=true; flatO = o; o.element.hidden = false; hideRing(); toggleMenu(false);
   const camEl = css.domElement.firstChild.firstChild, el = o.element;
   flatSaved = {camT: camEl.style.transform, camS: camEl.style.transformStyle, elT: el.style.transform};
   camEl.style.transform = 'none'; camEl.style.transformStyle = 'flat';
   for (const p of panels) if (p !== o) p.element.style.visibility = 'hidden';
   $('#gl').style.visibility = 'hidden';
-  const w = el.offsetWidth, h = el.offsetHeight, k = Math.min(W * .96 / w, (H - 220) / h);
-  el.style.transform = `translate(${W / 2 - w / 2}px, ${H / 2 - h / 2 + 20}px) scale(${k})`;
+  const w = el.offsetWidth, h = el.offsetHeight, k = Math.min(W * .96 / w, (H - 150) / h);
+  el.style.transform = `translate(${W / 2 - w / 2}px, ${H / 2 - h / 2 - 12}px) scale(${k})`;
   $('#flatBar').hidden = false;
 }
 function flatOff(){ windowDirty=true;
@@ -1253,7 +1367,7 @@ function flatOff(){ windowDirty=true;
   for (const p of panels) p.element.style.visibility = '';
   $('#gl').style.visibility = '';
   flatO.position.x += .01;   // make the 3D renderer redraw this screen
-  dock.hidden=false; flatO = null; $('#flatBar').hidden = true;
+  document.body.classList.remove('focused');dock.hidden=false; flatO = null; $('#flatBar').hidden = true;
 }
 
 /* ---------- snapshot: room + screens + 3D + drawings in one picture ---------- */
@@ -1314,7 +1428,7 @@ function loop(now){
   hadFx=painting;
   if(moving||hadGL)gl?.render(glScene,camera);
   hadGL=moving;
-  if(!flatO && (changed||windowDirty||drag||pinching))css.render(scene,camera);windowDirty=false;
+  if(!flatO && (changed||windowDirty||drag||pinching)){fitBars();css.render(scene,camera)}windowDirty=false;
   renders++;
   const elapsed=now-fpsT;
   if(elapsed>=1000){
@@ -1357,7 +1471,7 @@ async function launch(live){
   }
   $('#start').remove(); $('#chipT').textContent=live?'Loading hands…':'Touch mode';
   panels.forEach(o=>o.element.hidden=true);
-  updCam(1);layout();restoreLayout();if(!motionEnabled&&home.hidden)arrange();
+  updCam(1);layout();restoreLayout();if(!motionEnabled&&home.hidden&&!sameView)arrange();
   $('#bWx').textContent=wx.element.hidden?'Show weather':'Hide weather';
   fpsT=performance.now();requestAnimationFrame(loop);
   addEventListener('pagehide',saveLayout);

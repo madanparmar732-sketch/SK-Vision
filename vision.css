@@ -35,3 +35,24 @@ svg{width:26px;height:26px;pointer-events:none}
 @media(max-height:500px){#home{width:min(95vw,640px);padding:10px;max-height:calc(100% - 126px);top:46%}#grid{grid-template-columns:repeat(6,1fr);gap:9px}#grid i{width:44px}#home h2{display:none}#dock{bottom:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 body{touch-action:none}#home,#menu,#start{touch-action:pan-y}#chip i{background:#c7d4ea}#chip i.ok{background:#40e9ab}
+#sheet{position:absolute;inset:max(50px,env(safe-area-inset-top)) 10px max(102px,calc(env(safe-area-inset-bottom) + 90px));margin:auto;max-width:740px;max-height:760px;pointer-events:auto;touch-action:pan-y;overflow:auto;border-radius:25px;background:#152035f7;border:1px solid #ffffff45;padding:14px;z-index:1}
+#sheet header,#online>div{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+#sheet button,#outside{min-height:44px;display:inline-grid;place-items:center;border-radius:24px;padding:0 15px;color:white;text-decoration:none;font:600 14px system-ui;background:#ffffff1a}
+#sheet #outside{background:#cdf0ff;color:#13273d}
+#sheet button.hover{outline:2px solid white}
+#entry{font:16px system-ui;width:100%;padding:12px 14px;background:#081122;color:white;border:1px solid #8194ae;border-radius:14px;margin-bottom:12px;user-select:text}
+#preview{width:100%;height:clamp(220px,46dvh,510px);border:none;border-radius:14px;background:#0d1626}
+#hint,#home p{font-size:13px;color:#dceafa;overflow-wrap:anywhere}
+#home p{margin:0 0 14px}
+#home h2{margin-bottom:6px}
+#dock{gap:0;background:#192336ef}
+#dock button{width:clamp(48px,15.6vw,68px);gap:3px;font:500 11px system-ui;border-radius:25px;min-height:54px}
+#dock button.lit{background:#ffe382;color:#29230c}
+#dock svg{width:21px;height:21px}
+#dock button:hover{background:#ffffff26}
+#dock,#home,#menu{backdrop-filter:none;-webkit-backdrop-filter:none}
+#home,#menu{background:linear-gradient(140deg,#35455bea,#142036ed)}
+#menu{z-index:3}
+#home[hidden],#sheet[hidden],#online[hidden],#preview[hidden],#float[hidden]{display:none}
+#toast{top:48px}
+@media(max-height:500px){#home p{display:none}#sheet{inset:5px 12px 72px;max-height:none}#dock button{min-height:45px}#sheet header{float:right;margin-left:8px}#appName{display:none}#entry{width:calc(100% - 100px)}#hint{margin:4px 0}#preview{height:55dvh}}

@@ -101,7 +101,8 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 #go{width:100%;min-height:58px;font-size:19px;background:var(--acc);color:#001018;border:0}
 #st{margin-top:14px;font-size:15px;color:#9fe9ff;min-height:22px}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="vision.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/renderers/CSS3DRenderer.js":"./vendor/CSS3DRenderer.js"}}</script>
 </head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
@@ -127,7 +128,7 @@ button.sel{border-color:var(--acc);color:var(--acc)}
   <div id="toast"></div>
   <div id="ring" hidden></div>
   <div id="menu" hidden>
-    <h3>Play</h3>
+    <div class="row"><button data-act="snap">Snapshot</button><button data-act="guide">Hand controls</button><button data-act="close">Done</button></div><div class="row"><button data-act="pauseHands">Pause tracking</button><button data-act="leave">End session</button></div><h3>Play</h3>
     <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
     <h3>World</h3>
     <div class="row"><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
@@ -136,16 +137,15 @@ button.sel{border-color:var(--acc);color:var(--acc)}
     <h3>Browser</h3>
     <div class="row"><input id="wurl" placeholder="Website or search" inputmode="url" autocomplete="off" autocapitalize="off"><button data-act="wOpenUrl">Open</button></div>
     <h3>Screens</h3>
-    <div class="row"><button data-act="recenter">Bring all here</button><button data-act="wx" id="bWx">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Hide hands</button><button data-act="swapLR">Swap left/right</button><button data-act="resetLayout">Reset layout</button><button data-act="beep">Sound test</button></div>
+    <div class="row"><button data-act="recenter">Bring all here</button><button data-act="wx" id="bWx">Hide weather</button><button data-act="clearObj">Remove 3D objects</button><button data-act="skel">Show hands</button><button data-act="swapLR">Swap left/right</button><button data-act="resetLayout">Reset layout</button><button data-act="beep">Sound test</button></div>
     <h3>Drawings</h3>
     <div class="row"><button data-act="clearDraw">Clear drawings</button><button data-act="keepDraw" id="bKeep">Keep drawings: Off</button></div>
     <h3>Play a YouTube link</h3>
     <div class="row"><input id="url" placeholder="Paste a YouTube link" inputmode="url" autocomplete="off"><button data-act="load">Play</button></div>
     <div class="row"><button data-act="close">Close menu</button></div>
   </div>
-  <button id="menuBtn" data-act="menu">Menu</button>
-  <button id="shotBtn" class="hudb" data-act="snap" style="left:14px">📸</button>
-  <button id="sndBtn" class="hudb" data-act="sound" style="left:88px">🔊</button>
+  <section id="home"><h2>Apps</h2><div id="grid"></div></section>
+  <nav id="dock" aria-label="Workspace"></nav>
   <div id="shot" hidden><img id="shotImg" alt="SK Vision snapshot"><p>Long-press the picture to save it to Photos</p>
     <div class="row" style="justify-content:center"><button id="shareB">Share</button><button data-act="shotClose">Close</button></div></div>
 </div>
@@ -153,14 +153,10 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 <div id="start">
   <div class="card">
     <h1>SK <span>Vision</span></h1>
-    <p>Your iPhone as a mini mixed-reality headset. Camera passthrough, hand tracking, floating screens, 3D objects and games, all in the browser.</p>
-    <ul>
-      <li>Open this in Safari and allow camera, motion and location (for weather)</li>
-      <li>Hold the phone in one hand, keep your other hand in front of the back camera</li>
-      <li>Good light makes hand tracking much better</li>
-    </ul>
-    <button id="go">Start</button>
-    <div id="st"></div>
+    <p>Bring screens into your space. Tap an app or pinch to select, then drag to arrange.</p>
+    <button id="go">Start with camera</button>
+    <button id="demo">Explore with touch</button>
+    <div id="st" role="status">Hand tracking runs on this device.</div>
   </div>
 </div>
 
@@ -172,21 +168,23 @@ const $ = s => document.querySelector(s);
 const cam = $('#cam'), env = $('#env'), hc = $('#hands'), fxc = $('#fx');
 const hx = hc.getContext('2d'), ex = env.getContext('2d'), fx = fxc.getContext('2d');
 let W = innerWidth, H = innerHeight;
-const DPR = Math.min(devicePixelRatio || 1, 2);
+let DPR = Math.min(devicePixelRatio || 1, 1.5);
 const UP = new THREE.Vector3(0, 1, 0);
 
 /* ---------- renderers: CSS3D for screens, WebGL for 3D objects ---------- */
 const camera = new THREE.PerspectiveCamera(66, W / H, 1, 20000);
 const scene = new THREE.Scene(), glScene = new THREE.Scene();
 const css = new CSS3DRenderer(); $('#world').appendChild(css.domElement);
-const gl = new THREE.WebGLRenderer({canvas: $('#gl'), alpha: true, antialias: true});
-gl.setPixelRatio(DPR); gl.setClearColor(0x000000, 0);
+let gl;
+try{gl=new THREE.WebGLRenderer({canvas:$('#gl'),alpha:true,antialias:true})}
+catch{console.warn('WebGL unavailable. Using screens only.')}
+gl?.setPixelRatio(DPR); gl?.setClearColor(0x000000, 0);
 glScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(800, 1600, 900); glScene.add(sun);
 function resize(){
   W = innerWidth; H = innerHeight;
   camera.aspect = W / H; camera.updateProjectionMatrix();
-  css.setSize(W, H); gl.setSize(W, H, false);
+  gl?.setPixelRatio(DPR); css.setSize(W, H); gl?.setSize(W, H, false);
   for (const c of [hc, env, fxc]){ c.width = W * DPR; c.height = H * DPR; }
   for (const x of [hx, ex, fx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
@@ -197,13 +195,13 @@ const focal = () => (H / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
 let ori = null, motionOK = false;
 const qT = new THREE.Quaternion(), qz = new THREE.Quaternion(), E = new THREE.Euler();
 const q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), Z = new THREE.Vector3(0, 0, 1);
-addEventListener('deviceorientation', e => { if (e.alpha != null) ori = e; });
-function updCam(){
-  if (ori){
+addEventListener('deviceorientation', e => { if (motionOK && e.alpha != null) ori = e; });
+function updCam(dt){
+  if (motionOK && ori){
     const d = Math.PI / 180, so = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * d;
     E.set(ori.beta * d, ori.alpha * d, -ori.gamma * d, 'YXZ');
     qT.setFromEuler(E); qT.multiply(q1); qT.multiply(qz.setFromAxisAngle(Z, -so));
-    if (camera.quaternion.angleTo(qT) > 0.004) camera.quaternion.slerp(qT, 0.4);
+    if (camera.quaternion.angleTo(qT) > 0.004) camera.quaternion.slerp(qT, 1-Math.exp(-28*dt));
   }
   camera.updateMatrixWorld();
 }
@@ -340,7 +338,7 @@ function stockOverview(){
 }
 let kText = '';
 const kShow = () => { q(kb, '.ktext').textContent = kText; };
-function front(o, yOff = 0, yaw = 0){ o.element.hidden = false; toggleMenu(false); const d = fwd().applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
+function front(o, yOff = 0, yaw = 0){ o.element.hidden = false; toggleMenu(false); if(!yOff&&!yaw)return present(o); const d = fwd().applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
 const webHist = [];
 function openWeb(u, push = true){
   if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://en.m.wikipedia.org/w/index.php?search=' + encodeURIComponent(u);
@@ -413,7 +411,7 @@ function loadYT(id){
   syncBtns();
 }
 addEventListener('message', e => {
-  if (!/youtube/.test(e.origin)) return;
+  if (e.origin!=='https://www.youtube.com'||e.source!==yt().contentWindow) return;
   let d; try { d = JSON.parse(e.data); } catch { return; }
   const i = d && d.info; if (!i || typeof i !== 'object') return;
   if ('playerState' in i) ytState = i.playerState;
@@ -429,7 +427,7 @@ function parseId(s){
 }
 
 /* ---------- space world ---------- */
-let world = 'room', showSkel = true;
+let world = 'room', showSkel = false;
 const stars = Array.from({length: 1400}, () => ({v: new THREE.Vector3().randomDirection().multiplyScalar(8000), s: Math.random() * 1.6 + .3, a: Math.random() * .7 + .3}));
 const nebulas = [[0.6, 0.2, -1, '94,224,255'], [-1, 0.4, 0.2, '190,110,255'], [0.2, -0.3, 1, '255,120,170'], [0.3, 1, 0.2, '80,140,255']]
   .map(([x, y, z, c]) => ({v: new THREE.Vector3(x, y, z).normalize().multiplyScalar(8000), c}));
@@ -451,7 +449,7 @@ function drawEnv(){
   ex.globalAlpha = 1;
 }
 function setWorld(m){
-  world = m; cam.style.opacity = m === 'room' ? 1 : 0; env.style.display = m === 'space' ? 'block' : 'none';
+  dirty=true; world = m; cam.style.opacity = m === 'room' ? 1 : 0; env.style.display = m === 'space' ? 'block' : 'none';
   $('#bRoom').classList.toggle('sel', m === 'room'); $('#bSpace').classList.toggle('sel', m === 'space');
 }
 
@@ -490,7 +488,7 @@ const MAKERS = [
   }]
 ];
 let nextObj = 0;
-function addObject(kind){
+function addObject(kind){if(!gl)return toast('Objects need WebGL');
   const k = kind === undefined ? nextObj++ % MAKERS.length : kind, [name, make] = MAKERS[k];
   const g = make(); g.userData.isRoot = true; g.userData.spin = true; g.userData.kind = k;
   if (kind !== undefined){ glScene.add(g); objects.push(g); return g; }
@@ -517,7 +515,7 @@ function animObjects(dt, t){
 let mode = 'ui';
 function setMode(m){
   if (mode === 'game' && m !== 'game') endGame();
-  mode = m; $('#drawBar').hidden = m !== 'draw'; $('#gameBar').hidden = m !== 'game';
+  dock.hidden=m!=="ui"; mode = m; $('#drawBar').hidden = m !== 'draw'; $('#gameBar').hidden = m !== 'game';
   toggleMenu(false);
 }
 /* air drawing: strokes live in 3D, hand size sets depth */
@@ -534,10 +532,17 @@ function penPoint(x, y, size){
   return rayDir(x, y).multiplyScalar(d);
 }
 /* pop game */
+function dispose3D(root){
+  glScene.remove(root);
+  root.traverse(child=>{
+    child.geometry?.dispose();
+    for(const m of [child.material].flat())m?.dispose();
+  });
+}
 const balloons = [], parts = [];
 let game = null;
-function startGame(){
-  setMode('game'); balloons.forEach(b => glScene.remove(b)); balloons.length = 0;
+function startGame(){if(!gl)return toast('Pop needs WebGL');
+  setMode('game'); balloons.forEach(b => dispose3D(b)); balloons.length = 0;
   game = {t: 60, score: 0, spawn: 0, f: flatFwd()};
   toast('Touch balloons with your fingertip!');
 }
@@ -546,7 +551,7 @@ function spawnBalloon(){
   const b = new THREE.Mesh(new THREE.SphereGeometry(60, 28, 20), std(col, {roughness: .25, metalness: .1})); b.scale.y = 1.15; g.add(b);
   const knot = new THREE.Mesh(new THREE.ConeGeometry(9, 14, 10), std(col)); knot.position.y = -72; knot.rotation.x = Math.PI; g.add(knot);
   g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -78, 0), new THREE.Vector3(8, -150, 0), new THREE.Vector3(-4, -220, 0)]), new THREE.LineBasicMaterial({color: 0xffffff})));
-  const dir = game.f.clone().applyAxisAngle(UP, (Math.random() - .5) * 2.2); dir.y += Math.random() * .3 - .3; dir.normalize();
+  const dir = game.f.clone().applyAxisAngle(UP, (Math.random() - .5) * Math.min(2,1.45*Math.atan(W/(2*focal())))); dir.y += Math.random() * .3 - .3; dir.normalize();
   g.position.copy(dir).multiplyScalar(900 + Math.random() * 500);
   g.userData = {vy: 45 + Math.random() * 50, life: 0, col: '#' + col.getHexString(), ph: Math.random() * 6};
   glScene.add(g); balloons.push(g);
@@ -559,12 +564,12 @@ function updGame(dt, tips){
   for (let i = balloons.length - 1; i >= 0; i--){
     const b = balloons[i], u = b.userData; u.life += dt;
     b.position.y += u.vy * dt; b.position.x += Math.sin(u.life * 2 + u.ph) * 12 * dt;
-    if (u.life > 10){ glScene.remove(b); balloons.splice(i, 1); continue; }
+    if (u.life > 10){ dispose3D(b); balloons.splice(i, 1); continue; }
     const [x, y, z] = scrOf(b.position); if (z > 1) continue;
     const depth = -tv.copy(b.position).applyMatrix4(camera.matrixWorldInverse).z;
     const r = 70 * fl / depth;
     if (tips.some(p => Math.hypot(p[0] - x, p[1] - y) < r * 1.15)){
-      game.score++; glScene.remove(b); balloons.splice(i, 1);
+      game.score++; dispose3D(b); balloons.splice(i, 1);
       for (let k = 0; k < 16; k++){ const a = Math.random() * 7, s = 120 + Math.random() * 260; parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .6, c: u.col}); }
     }
   }
@@ -575,7 +580,7 @@ function endGame(){
   if (!game) return;
   let best = 0; try { best = Math.max(+localStorage.getItem('skv-best') || 0, game.score); localStorage.setItem('skv-best', best); } catch { best = game.score; }
   toast(`Game over! ${game.score} popped · Best ${best}`);
-  balloons.forEach(b => glScene.remove(b)); balloons.length = 0; game = null;
+  balloons.forEach(b => dispose3D(b)); balloons.length = 0; game = null;
 }
 function drawFx(dt){
   fx.clearRect(0, 0, W, H);
@@ -642,14 +647,14 @@ const acts = {
   wBack: () => { if (webHist.length > 1){ webHist.pop(); openWeb(webHist[webHist.length - 1], false); } else toast('Nothing to go back to'); },
   wReload: () => { const f = q(web, '.wf'); if (f.src) f.src = f.src; },
   wClose: () => { web.element.hidden = true; },
-  ytHere: () => front(vid), webHere: () => { if (!webHist.length) openWeb('https://en.m.wikipedia.org/wiki/Main_Page'); front(web); },
+  ytHere: () => {if(!ytId)loadYT("aqz-KE-bpKQ");front(vid)}, webHere: () => { if (!webHist.length) openWeb('https://en.m.wikipedia.org/wiki/Main_Page'); front(web); },
   spotify: () => { spInit(); front(sp); toast('First time: press 👆 Touch, then tap Spotify\'s play button with your finger'); },
   spToggle: () => spCtl ? spCtl.togglePlay() : toast('Spotify is still loading'),
   spBack: () => spCtl && spCtl.seek(Math.max(0, spPos - 15)), spFwd: () => spCtl && spCtl.seek(spPos + 15),
   spList: e => { const u = 'spotify:playlist:' + e.dataset.id; spCtl ? spCtl.loadUri(u) : (spQueued = u); },
   spClose: () => { sp.element.hidden = true; if (spCtl && !spPaused) spCtl.pause(); },
   maps: () => { openWeb('https://maps.google.com/maps?q=Coimbatore&output=embed'); front(web); },
-  kb: () => front(kb, -.12), wxHere: () => { front(wx); $('#bWx').textContent = 'Hide weather'; },
+  kb: () => front(kb), wxHere: () => { loadWeather(); front(wx); $('#bWx').textContent = 'Hide weather'; },
   worldT: () => setWorld(world === 'room' ? 'space' : 'room'),
   ext: e => { const w = window.open(e.dataset.u, '_blank'); if (!w) toast('Tap that icon with your finger to open it (it leaves SK Vision)'); },
   key: e => { kText += e.dataset.k; kShow(); }, bksp: () => { kText = kText.slice(0, -1); kShow(); },
@@ -661,7 +666,14 @@ const acts = {
   psCode: () => { toggleMenu(true); $('#castCode').focus(); },
   castGo: () => { castConnect($('#castCode').value.trim()); },
   psUnmute: () => { if (!psSound()) toast('Connect to your Mac first'); },
-  gameMode: e => { handsPaused = !handsPaused; if (handsPaused) res = null; e.textContent = handsPaused ? '⚡ Game mode: ON' : '⚡ Game mode'; toast(handsPaused ? 'Hand tracking paused for less lag. Use finger taps' : 'Hand tracking back on'); },
+  leave(){
+    saveLayout();hl?.terminate();
+    cam.srcObject?.getTracks().forEach(t=>t.stop());
+    location.reload();
+  },
+  pauseHands(){acts.gameMode($('.gmB'))},
+  gameMode: e => { if(!hl)return toast('Tracking needs camera mode');handsPaused = !handsPaused;
+    $('[data-act=pauseHands]').textContent=handsPaused?'Resume tracking':'Pause tracking'; if (handsPaused) res = null; e.textContent = handsPaused ? '⚡ Game mode: ON' : '⚡ Game mode'; toast(handsPaused ? 'Hand tracking paused for less lag. Use finger taps' : 'Hand tracking back on'); },
   psClose: () => { ps.element.hidden = true; },
   snap: () => snapshot(), shotClose: () => { $('#shot').hidden = true; },
   sound: () => { if (!ps.element.hidden && psSound()) return toast('PS5 sound on'); ytCmd('unMute'); ytCmd('setVolume', [100]); muted = false; syncBtns(); flatOn(vid); toast('Tap the speaker / unmute icon on the video, then Done'); },
@@ -670,19 +682,19 @@ const acts = {
   beep: () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
       o.frequency.value = 660; g.gain.value = .25; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .4);
       toast('Heard a beep? Then the phone is fine. If not: volume up, Silent mode off'); } catch { toast('Tap Sound test with your finger'); } },
-  resetLayout: () => { try { localStorage.removeItem(LKEY); } catch {} layout(); toast('Layout reset'); },
+  resetLayout: () => { try { localStorage.removeItem(LKEY); } catch {} layout(); arrange(); toast('Layout reset'); },
   stHere: () => { if (!q(stocks, '.stf').src) stockOverview(); front(stocks); },
   stSym: e => stockChart(e.dataset.s, e.dataset.n), stOverview: () => stockOverview(), stClose: () => { stocks.element.hidden = true; },
   kStock: () => { let t = kText.trim().toUpperCase().replace(/\s+/g, ''); if (!t) return toast('Type a stock symbol, like AAPL or BTCUSD'); stockChart(t, t); front(stocks); },
   swapLR: () => { swapLR = !swapLR; toast('Swapped. Your hands are now labelled the other way'); },
   recenter: () => { layout(); objects.forEach((o, i) => o.position.copy(flatFwd().applyAxisAngle(UP, (i - (objects.length - 1) / 2) * .35)).multiplyScalar(900)); toast('Moved everything in front of you'); },
   skel: e => { showSkel = !showSkel; e.textContent = showSkel ? 'Hide hands' : 'Show hands'; },
-  wx: e => { wx.element.hidden = !wx.element.hidden; e.textContent = wx.element.hidden ? 'Show weather' : 'Hide weather'; },
-  load: () => { const id = parseId($('#url').value); if (!id) return toast('That does not look like a YouTube link'); loadYT(id); toggleMenu(false); toast('Loaded. Pinch Play, then tap Unmute on the video once for sound'); },
-  draw: () => { setMode('draw'); toast('Pinch and move to draw. Hand closer = nearer'); },
+  wx: e => { if(wx.element.hidden)acts.wxHere();else wx.element.hidden=true; e.textContent = wx.element.hidden ? 'Show weather' : 'Hide weather'; },
+  load: () => { const id = parseId($('#url').value); if (!id) return toast('That does not look like a YouTube link'); loadYT(id); front(vid); toggleMenu(false); toast('Loaded. Pinch Play, then tap Unmute on the video once for sound'); },
+  draw: () => { setMode('draw'); toast('Drag or pinch to draw'); },
   game: () => startGame(),
   obj: () => { addObject(); toggleMenu(false); },
-  clearObj: () => { objects.forEach(o => glScene.remove(o)); objects.length = 0; },
+  clearObj: () => { objects.forEach(o => dispose3D(o)); objects.length = 0; },
   col: e => { penColor = e.dataset.c; document.querySelectorAll('.sw').forEach(b => b.classList.toggle('sel', b === e)); },
   pBig: e => resizeP(e.closest('.panel')._obj, 0.85), pSmall: e => resizeP(e.closest('.panel')._obj, 1.18),
   keepDraw: e => { keepDraw = !keepDraw; try { localStorage.setItem('skv-keepdraw', keepDraw ? '1' : ''); } catch {} e.textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off'); },
@@ -690,7 +702,82 @@ const acts = {
   undo: () => strokes.pop(), clearDraw: () => { strokes.length = 0; toast('Drawings cleared'); },
   exitMode: () => setMode('ui')
 };
+function arrange(){
+  const open=panels.filter(p=>!p.element.hidden);
+  if(!open.length){home.hidden=false;return}
+  const cols=Math.min(open.length,Math.max(1,Math.round(Math.sqrt(open.length*W/H))));
+  const rows=Math.ceil(open.length/cols), w=W/cols,h=(H-140)/rows;
+  open.forEach((o,i)=>{
+    const x=(i%cols+.5)*w,y=65+(Math.floor(i/cols)+.5)*h;
+    const scale=Math.min(w*.86/o.element.offsetWidth,h*.8/(o.element.offsetHeight+120));
+    const dir=rayDir(x,y);
+    place(o,dir,focal()/scale/Math.max(.25,dir.dot(fwd())));
+    o.quaternion.copy(camera.quaternion);
+  });
+}
+const home=$('#home'), dock=$('#dock');
+const icons={
+ home:'M4 4h5v5H4z M15 4h5v5h-5z M4 15h5v5H4z M15 15h5v5h-5z',
+ ytHere:'M3 6h18v12H3z M10 9l5 3-5 3z',
+ webHere:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0 M2 12h20 M12 2q-9 10 0 20 9-10 0-20',
+ spotify:'M9 17V6l11-3v11 M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M20 14a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ clockHere:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0 M12 6v6l4 2',
+ draw:'M3 21l2-6L17 3l4 4L9 19z M14 6l4 4',
+ obj:'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10',
+ wxHere:'M7 18a4 4 0 1 1 0-8 6 6 0 0 1 12 2 3 3 0 0 1 0 6z',
+ psHere:'M2 5h20v14H2v-3 M2 19h.1 M2 15q4 0 4 4 M2 11q8 0 8 8',
+ stHere:'M3 3v18h18 M6 15l5-6 4 3 6-8',
+ kb:'M2 5h20v14H2z M6 9h.1 M10 9h.1 M14 9h.1 M18 9h.1 M7 14h10',
+ guide:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0 M9 9a3 3 0 1 1 4 3l-1 2 M12 17v.1',
+ game:'M12 17a7 7 0 1 0 0-14 7 7 0 1 0 0 14l-2 2h4l-2-2v5',
+ center:'M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6 M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ worldT:'M2 19l7-13 5 9 3-5 5 9z M15 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ sound:'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q6 7 0 14',
+ menu:'M3 7h4m4 0h10 M3 17h10m4 0h4 M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0'
+};
+function tile([key,label,color]){
+  const svg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[key]+'"/></svg>';
+  return '<button data-act="'+key+'" title="'+label+'" aria-label="'+label+'">'+(color?'<i style="--c:#'+color+'">'+svg+'</i>'+label:svg)+'</button>';
+}
+$('#grid').innerHTML=[
+ ['ytHere','Cinema','ed394c'],['webHere','Browser','168cfc'],['spotify','Music','14b780'],['clockHere','Clock','162036'],
+ ['draw','Air draw','e049a2'],['obj','Objects','7254ec'],['wxHere','Weather','0fa9da'],['psHere','Cast','334ed8'],
+ ['stHere','Markets','238576'],['kb','Keyboard','61708b'],['game','Pop','f88335'],['guide','Guide','495a74']
+].map(tile).join('');
+dock.innerHTML=[['home','Apps'],['center','Center windows'],['worldT','Environment'],['sound','Audio'],['menu','Controls']].map(tile).join('');
+
+addEventListener('resize',()=>{
+  if($('#start'))return;
+  if(flatO){const target=flatO;flatOff();flatOn(target)}
+  else if(!ori&&panels.some(p=>!p.element.hidden))arrange();
+});
+function present(o){
+
+  for(const p of panels){
+    if(p===o||p.element.hidden)continue;
+    const [x,y,z]=scrOf(p.position);
+    if(z<1&&Math.abs(x-W/2)<W*.24&&Math.abs(y-H/2)<H*.24){arrange();return}
+  }
+  const width=parseFloat(o.element.style.width);
+  o.userData.dist=Math.max(420,focal()*Math.max(width/(W*.87),(o.element.offsetHeight+170)/Math.max(140,H-155)));
+  place(o,fwd(),o.userData.dist);
+}
+Object.assign(acts,{
+  home(){hideRing();toggleMenu(false);home.hidden=!home.hidden},
+  center(){home.hidden=true;arrange()},
+  guide:()=>front(info),clockHere:()=>front(clock),
+  dismiss(b){
+    const o=b.closest('.panel')._obj;
+    if(o===vid)ytCmd('pauseVideo');
+    if(o===sp)acts.spClose();
+    o.element.hidden=true;
+    if(!panels.some(p=>!p.element.hidden))home.hidden=false;
+  }
+});
+
 function run(b){
+  if(b.closest('#grid,#ring,#menu')||b.dataset.act==='menu')home.hidden=true;
+
   b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180);
   const inRing = !!b.closest('#ring');
   const f = acts[b.dataset.act]; f && f(b);
@@ -742,13 +829,35 @@ function twoHandScale(span){
 let touchDrag = false;
 document.addEventListener('dblclick', e => { if (e.target.closest('[data-act],input,iframe')) return; const p = e.target.closest('.panel'); if (p) focusToggle(p._obj); });
 document.addEventListener('pointerdown', e => {
-  if (e.target.closest('[data-act],input,iframe,#menu,.tbar')) return;
+  if (e.target.closest('[data-act],input,iframe,#menu,.tbar,#home,#dock')) return;
+  if(mode==='draw'){
+    const pts=[penPoint(e.clientX,e.clientY,110)];
+    const path={pts,c:penColor,line:penLine};
+    strokes.push(path);
+    const move=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
+      const v=penPoint(ev.clientX,ev.clientY,110);
+      if(path.line)pts[1]=v;else if(pts.at(-1).distanceTo(v)>2)pts.push(v);
+    };
+    const stop=ev=>{
+      if(ev.pointerId!==e.pointerId)return;
+      removeEventListener('pointermove',move);
+      removeEventListener('pointercancel',stop);
+      removeEventListener('pointerup',stop);
+    };
+    addEventListener('pointermove',move);
+    addEventListener('pointerup',stop);
+    addEventListener('pointercancel',stop);
+    return;
+  }
+  if(mode!=='ui'||flatO)return;
   const p = e.target.closest('.panel');
   if (p) startDrag('panel', p._obj, e.clientX, e.clientY);
   else { const o = objAt(e.clientX, e.clientY); if (!o) return; startDrag('obj', o, e.clientX, e.clientY); }
   touchDrag = true; e.preventDefault();
 });
 document.addEventListener('pointermove', e => { if (drag && touchDrag) dragTo(e.clientX, e.clientY); });
+document.addEventListener('pointercancel',()=>{touchTip=null;if(touchDrag){endDrag();touchDrag=false}});
 document.addEventListener('pointerup', () => { if (touchDrag){ endDrag(); touchDrag = false; } });
 
 /* ---------- hand tracking ---------- */
@@ -760,22 +869,39 @@ function toScr(p){
   const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh);
   return [p.x * vw * s + (W - vw * s) / 2, p.y * vh * s + (H - vh * s) / 2];
 }
-async function loadHands(st){
-  const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  const {FilesetResolver, HandLandmarker} = await import(base + '/vision_bundle.mjs');
-  const files = await FilesetResolver.forVisionTasks(base + '/wasm');
-  const opts = d => ({baseOptions: {modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: d},
-    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minTrackingConfidence: .5});
-  try { hl = await HandLandmarker.createFromOptions(files, opts('GPU')); }
-  catch { st('GPU busy, using CPU…'); hl = await HandLandmarker.createFromOptions(files, opts('CPU')); }
+let handsPaused=false, busy=false, ready=false, sent=0, received=0, interval=42;
+function failTracking(reason){
+  console.warn('Hands unavailable',reason);
+  hl?.terminate(); hl=null; ready=false; busy=false; res=null;
+  toast('Tracking unavailable · use touch controls');
 }
-let handsPaused = false;
+function loadHands(){
+  try{
+    if(!window.createImageBitmap) throw Error('No ImageBitmap');
+    hl=new Worker('./tracker.js');
+    hl.onerror=e=>failTracking(e.message);
+    hl.onmessage=({data})=>{
+      if(data.error) return failTracking(data.error);
+      if(data.ready){ready=true;return}
+      busy=false;
+      received=performance.now();
+      if(handsPaused||document.hidden||received-data.time>350) return;
+      res=data;frames++;
+    };
+  }catch(e){failTracking(e)}
+}
 function track(now){
-  if (handsPaused || !hl || cam.readyState < 2 || cam.currentTime === lastT) return;
-  lastT = cam.currentTime;
-  try { res = hl.detectForVideo(cam, now); frames++; } catch {}
+  if(res && now-received>300) res=null;
+  if(busy && now-sent>5000) return failTracking('Frame timeout');
+  if(!ready||busy||handsPaused||document.hidden||now-sent<interval||cam.readyState<2||cam.currentTime===lastT)return;
+  sent=now;lastT=cam.currentTime;busy=true;
+  const scale=Math.min(1,576/Math.max(cam.videoWidth,cam.videoHeight));
+  createImageBitmap(cam,{resizeWidth:Math.round(cam.videoWidth*scale),resizeHeight:Math.round(cam.videoHeight*scale),resizeQuality:'low'})
+    .then(bitmap=>{
+      if(!hl||document.hidden||handsPaused){bitmap.close();busy=false;return}
+      hl.postMessage({bitmap,time:now},[bitmap]);
+    }).catch(failTracking);
 }
-
 const cur = {x: 0, y: 0, on: false};
 let pinching = false, hoverEl = null, pend = null;
 let palmT = 0, palmPos = null, palmLock = false, fistT = 0;
@@ -844,7 +970,7 @@ function handle(dt){
   hands.sort((a, b) => (b.side === handCfg.pointer) - (a.side === handCfg.pointer));
   sides = hands.map(h => h.side).sort().join('+');
   if (!hands.length){
-    if (pinching) pinchEnd(); cur.on = false; palmT = 0; palmLock = false; dwellT = 0; setHover(null); sides = '';
+    if (pinching){pend=null;pinchEnd()} cur.on = false; palmT = 0; palmLock = false; dwellT = 0; setHover(null); sides = '';
     if (ringOn){ ringKeep -= dt; if (ringKeep <= 0) hideRing(); }
     for (const o of panels) o.element.classList.remove('aim');
     return [];
@@ -857,7 +983,7 @@ function handle(dt){
   // cursor: fingertip when pointing, between thumb and index otherwise
   const tx = pointing ? P[8][0] : (P[4][0] + P[8][0]) / 2, ty = pointing ? P[8][1] : (P[4][1] + P[8][1]) / 2;
   if (!cur.on){ cur.x = tx; cur.y = ty; cur.on = true; }
-  const k = pinching ? .4 : .55; cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
+  const k = 1-Math.exp(-(pinching?30:46)*dt); cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
 
   // pinch (looser than v1 so it catches easier)
   if (!pinching && pd < .33) pinchStart(size);
@@ -923,10 +1049,10 @@ function handle(dt){
 }
 
 /* ---------- remember layout (saved on this phone) ---------- */
-const LKEY = 'skv-layout-v1';
+const LKEY = 'skv-layout-v2';
 let keepDraw = false; try { keepDraw = localStorage.getItem('skv-keepdraw') === '1'; } catch {}
 const NAMED = {vid, info, clock, wx, web, kb, stocks, sp, ps};
-for (const o of panels) if (o !== vid) o.element.insertAdjacentHTML('beforeend', '<div class="pctl"><button data-act="pSmall" aria-label="Smaller">−</button><button data-act="pBig" aria-label="Bigger">+</button></div>');
+for (const o of panels) o.element.insertAdjacentHTML('beforeend', '<div class="pctl"><button data-act="dismiss" aria-label="Close window">×</button><button data-act="pSmall" aria-label="Smaller">−</button><button data-act="pBig" aria-label="Bigger">+</button></div>');
 let homeYaw = 0;
 const yawOf = v => Math.atan2(-v.x, -v.z);
 const rel = v => v.clone().applyAxisAngle(UP, -homeYaw).toArray().map(n => Math.round(n));
@@ -944,21 +1070,21 @@ function saveLayout(){
 function restoreLayout(){
   homeYaw = yawOf(flatFwd());
   let L = null; try { L = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch {}
-  if (!L){ layout(); toast('Pinch Play to start, then tap 🔊 (bottom left) for sound'); return false; }
+  if (!L) return false;
   for (const [k, v] of Object.entries(L.panels || {})){
     const o = NAMED[k]; if (!o || !v.p) continue;
     o.userData.dist = v.d || o.userData.dist; o.position.copy(abs(v.p)); o.lookAt(0, 0, 0); o.element.hidden = !!v.h;
   }
   $('#bWx').textContent = wx.element.hidden ? 'Show weather' : 'Hide weather';
-  if (L.web){ webHist.push(L.web); q(web, '.wf').src = L.web; q(web, '.wOpen').href = L.web; }
-  if (L.st && !/NSE|BSE/.test(L.st)) q(stocks, '.stf').src = L.st;
+  if (!web.element.hidden && L.web){ webHist.push(L.web); q(web, '.wf').src = L.web; q(web, '.wOpen').href = L.web; }
+  if (!stocks.element.hidden && L.st && !/NSE|BSE/.test(L.st)) q(stocks, '.stf').src = L.st;
   if (!sp.element.hidden) spInit();
-  if (L.yt && L.yt !== ytId) loadYT(L.yt);
-  for (const d of L.objs || []){ const g = addObject(d.k); g.position.copy(abs(d.p)); g.scale.setScalar(d.s || .7); g.rotation.set(d.r[0], d.r[1], 0); }
+  if (!vid.element.hidden && L.yt && L.yt !== ytId) loadYT(L.yt);
+  if(gl) for (const d of L.objs || []){ const g = addObject(d.k); g.position.copy(abs(d.p)); g.scale.setScalar(d.s || .7); g.rotation.set(d.r[0], d.r[1], 0); }
   $('#bKeep').textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off');
   if (keepDraw) for (const s of L.strokes || []){ if (s.on){ if (NAMED[s.on]) strokes.push({c: s.c, panel: NAMED[s.on], pts: s.pts.map(a => new THREE.Vector3().fromArray(a))}); } else strokes.push({c: s.c, pts: s.pts.map(abs)}); }
   setWorld(L.world === 'space' ? 'space' : 'room');
-  toast('Welcome back. Layout restored. Pinch Play, then tap 🔊 for sound');
+  home.hidden=panels.some(p=>!p.element.hidden);
   return true;
 }
 
@@ -966,7 +1092,7 @@ function restoreLayout(){
 let flatO = null, flatSaved = null;
 function flatOn(o){
   if (flatO) flatOff();
-  flatO = o; o.element.hidden = false; hideRing(); toggleMenu(false);
+  dock.hidden=true; flatO = o; o.element.hidden = false; hideRing(); toggleMenu(false);
   const camEl = css.domElement.firstChild.firstChild, el = o.element;
   flatSaved = {camT: camEl.style.transform, camS: camEl.style.transformStyle, elT: el.style.transform};
   camEl.style.transform = 'none'; camEl.style.transformStyle = 'flat';
@@ -983,7 +1109,7 @@ function flatOff(){
   for (const p of panels) p.element.style.visibility = '';
   $('#gl').style.visibility = '';
   flatO.position.x += .01;   // make the 3D renderer redraw this screen
-  flatO = null; $('#flatBar').hidden = true;
+  dock.hidden=false; flatO = null; $('#flatBar').hidden = true;
 }
 
 /* ---------- snapshot: room + screens + 3D + drawings in one picture ---------- */
@@ -991,7 +1117,7 @@ const PNAME = {vid: '▶ YouTube', info: 'Hand controls', clock: '', wx: '', web
 function snapshot(){
   const c = document.createElement('canvas'); c.width = W * DPR; c.height = H * DPR;
   const x = c.getContext('2d'); x.scale(DPR, DPR);
-  if (world === 'room' && cam.videoWidth){ const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh); x.drawImage(cam, (W - vw * s) / 2, (H - vh * s) / 2, vw * s, vh * s); }
+  if(world==='room'&&!cam.videoWidth){x.fillStyle='#273759';x.fillRect(0,0,W,H)}else if (world === 'room' && cam.videoWidth){ const vw = cam.videoWidth, vh = cam.videoHeight, s = Math.max(W / vw, H / vh); x.drawImage(cam, (W - vw * s) / 2, (H - vh * s) / 2, vw * s, vh * s); }
   else { x.drawImage(env, 0, 0, W, H); }
   for (const [k, o] of Object.entries(NAMED)){
     const el = o.element; if (el.hidden) continue;
@@ -1005,7 +1131,7 @@ function snapshot(){
     x.fillStyle = '#fff'; x.font = `700 ${Math.max(12, Math.min(40, pw / 9))}px -apple-system,system-ui,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(label, cx, cy);
   }
-  gl.render(glScene, camera); x.drawImage($('#gl'), 0, 0, W, H);
+  gl?.render(glScene, camera); x.drawImage($('#gl'), 0, 0, W, H);
   x.drawImage(fxc, 0, 0, W, H); x.drawImage(hc, 0, 0, W, H);
   x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(W - 128, H - 40, 116, 28);
   x.fillStyle = '#5ee0ff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('SK Vision', W - 70, H - 25);
@@ -1019,20 +1145,39 @@ function snapshot(){
 }
 
 /* ---------- main loop ---------- */
-let prev = performance.now();
+let prev=performance.now(),renders=0,hadGL=false,hadFx=false,hadHand=false;
+const lastCamera=new THREE.Quaternion();
+let dirty=true,slow=0,fast=0;
+addEventListener('resize',()=>{dirty=true});
 function loop(now){
-  const dt = Math.min(.1, (now - prev) / 1000); prev = now;
-  updCam(); track(now);
-  const tips = handle(dt);
-  if (touchTip) tips.push(touchTip);
-  updGame(dt, tips); animObjects(dt, now / 1000);
-  if (world === 'space') drawEnv();
-  drawFx(dt);
-  gl.render(glScene, camera); if (!flatO) css.render(scene, camera);
-  if (now - fpsT > 1000){
-    fps = frames; frames = 0; fpsT = now;
-    $('#dot').classList.toggle('ok', tips.length > 0);
-    $('#chipT').textContent = (hl ? (sides ? 'Hands: ' + sides : 'Show your hand') + ` · ${fps} fps` : 'Hands off') + (motionOK && ori ? ' · Motion on' : ' · Motion off');
+  const dt=Math.max(.001,Math.min(.1,(now-prev)/1000));prev=now;
+  updCam(dt);track(now);
+  const hand=!!res?.landmarks.length;
+  const tips=hand||hadHand||ringOn?handle(dt):[];
+  hadHand=hand;
+  if(touchTip)tips.push(touchTip);
+  updGame(dt,tips);
+  const moving=objects.length||balloons.length;
+  if(moving)animObjects(dt,now/1000);
+  const changed=dirty||!camera.quaternion.equals(lastCamera);
+  if(world==='space'&&changed)drawEnv();
+  dirty=false;lastCamera.copy(camera.quaternion);
+  const painting=strokes.length||parts.length;
+  if(painting||hadFx)drawFx(dt);
+  hadFx=painting;
+  if(moving||hadGL)gl?.render(glScene,camera);
+  hadGL=moving;
+  if(!flatO)css.render(scene,camera);
+  renders++;
+  const elapsed=now-fpsT;
+  if(elapsed>=1000){
+    const rate=Math.round(renders*1000/elapsed);
+    fps=Math.round(frames*1000/elapsed);frames=renders=0;fpsT=now;
+    slow=rate<39?slow+1:0;fast=rate>55?fast+1:0;
+    if(slow>=2 && DPR>1){DPR=1;interval=65;resize();dirty=true;slow=0}
+    if(fast>=8 && DPR===1 && devicePixelRatio>1){DPR=Math.min(1.5,devicePixelRatio);interval=42;resize();dirty=true;fast=0}
+    $('#dot').classList.toggle('ok',hand);
+    $('#chipT').textContent=rate+' UI fps · '+(!hl||handsPaused?'Hands off':ready?fps+' tracking fps':'Loading hands…')+(ori?' · Motion':'');
   }
   requestAnimationFrame(loop);
 }
@@ -1043,7 +1188,11 @@ addEventListener('pointermove', e => { if (touchTip) touchTip = [e.clientX, e.cl
 addEventListener('pointerup', () => { touchTip = null; });
 
 /* ---------- start ---------- */
-$('#go').addEventListener('click', async () => {
+$('#demo').onclick=()=>launch(false);
+$('#go').onclick=()=>launch(true);
+async function launch(live){
+  $('#demo').disabled=true;
+  if(live){
   const stEl = $('#st'), st = t => stEl.textContent = t;
   $('#go').disabled = true;
   try {
@@ -1056,17 +1205,23 @@ $('#go').addEventListener('click', async () => {
     const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
     cam.srcObject = s; await cam.play();
   } catch {
-    st('Camera blocked. Open this link in Safari and allow camera access.'); $('#go').disabled = false; return;
+    st('Camera unavailable. Use HTTPS and allow access, or explore with touch.');
+    $('#go').disabled=$('#demo').disabled=false;return;
   }
-  st('Loading hand tracking (about 8 MB)…');
-  try { await loadHands(st); } catch { toast('Hand tracking failed to load. Finger taps still work'); }
-  $('#start').remove();
-  loadYT('aqz-KE-bpKQ'); loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
-  layout(); requestAnimationFrame(loop);
-  addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
-  setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); }, 450);
-  if (!motionOK) toast('Motion is off, so things will not stay put');
-});
+  loadHands();
+  }
+  $('#start').remove(); $('#chipT').textContent=live?'Loading hands…':'Touch mode';
+  panels.forEach(o=>o.element.hidden=true);
+  updCam(1);layout();restoreLayout();if(!ori&&home.hidden)arrange();
+  $('#bWx').textContent=wx.element.hidden?'Show weather':'Hide weather';
+  fpsT=performance.now();requestAnimationFrame(loop);
+  addEventListener('pagehide',saveLayout);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){saveLayout();res=null}
+    else {fpsT=performance.now();renders=frames=0}
+    for(const t of cam.srcObject?.getTracks()||[])t.enabled=!document.hidden;
+  });
+}
 }
 </script>
 </body>

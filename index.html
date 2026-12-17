@@ -121,6 +121,10 @@ button.sel{border-color:var(--acc);color:var(--acc)}
   </div>
   <div id="toast"></div>
   <div id="menu" hidden><div id="performance">Tracking stats</div>
+<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px">Hand stability
+<select id="stability" style="color-scheme:dark;border:1px solid #ffffff44;border-radius:16px;background:#223649;color:#edffff;font:500 15px system-ui;padding:11px;touch-action:manipulation">
+<option value="0">Off</option><option value="1">Light</option><option value="2" selected>Steady</option><option value="3">Strong</option>
+</select></label>
     <div class="row"><button data-act="snap">Snapshot</button><button data-act="guide">Hand controls</button><button data-act="close">Done</button></div><div class="row"><button data-act="pauseHands">Pause tracking</button><button data-act="leave">End session</button></div><div class="row"><button data-act="motion">Motion: Off</button><button data-act="dual">Hands: 1</button><button data-act="sound">Video sound</button></div><div class="row"><button data-act="dwell">Point + hold: On</button></div>
 <label>Room ↔ Space<input id="mix" type="range" min="0" max="100" value="0"></label><h3>Play</h3>
     <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
@@ -155,6 +159,7 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 <p><b>Focus</b> • Tap ⛶ to isolate one window. The lock prevents accidental dragging. Center rearranges every window.</p>
 <p><b>Space</b> • Slide Room ↔ Space in Controls to blend your surroundings with the stars.</p>
 <p><b>Air draw</b> • Drag or pinch to draw. Tap Done to exit.</p>
+<p><b>Hand stability</b> • Steady filters small shakes. Choose Strong for extra stability or Light for precise movement in Controls.</p>
 <p><b>Speed</b> • Pause tracking in Controls for touch only. Torch needs a supported rear camera.</p>
 </div>
 </section>
@@ -944,7 +949,13 @@ function dragTo(x, y){
 }
 function twoHandScale(span){if(drag.kind==='size')return;
   if (!drag.span0){ drag.span0 = span; drag.d0 = drag.kind === 'panel' ? drag.o.userData.dist : drag.o.scale.x; }
-  const k = span / drag.span0;
+  if(!drag.span || drag.spanTime!==res.time){
+    drag.spanTime=res.time;
+    if(!drag.span)drag.span=span;
+    const delta=span-drag.span;
+    if(Math.abs(delta)>radius())drag.span+=delta*(Math.abs(delta)>30?1:.5);
+  }
+  const k = drag.span / drag.span0;
   if (drag.kind === 'panel') drag.o.userData.dist = THREE.MathUtils.clamp(drag.d0 / k, 420, 3000);
   else drag.o.scale.setScalar(THREE.MathUtils.clamp(drag.d0 * k, .3, 4));
 }
@@ -958,7 +969,7 @@ document.addEventListener('pointerdown', e => {
     if(touchDrag)grip.setPointerCapture(e.pointerId);
     e.preventDefault();return
   }
-  if (e.target.closest('[data-act],input,iframe,#menu,.tbar,#home,#dock,#sheet')) return;
+  if (e.target.closest('[data-act],input,select,iframe,#menu,.tbar,#home,#dock,#sheet')) return;
   if(mode==='draw'){
     const pts=[penPoint(e.clientX,e.clientY,110)];
     const path={pts,c:penColor,line:penLine};
@@ -1069,26 +1080,57 @@ function track(now){
 let aimUntil=0,aimTarget=null,quietUntil=0;
 const cursor=$('#cursor');
 let pinchArmed=false,openSince=0,canvasUsed=false;
-const sample={time:0,x:0,y:0,vx:0,vy:0};
-function moveCursor(P,dt){
-  // Use the same finger when the thumb closes. Lead only recent motion.
-  const [x,y]=P[8],now=performance.now(),gap=res.time-sample.time;
-  if(!cur.on||gap>200||gap<0){
-    Object.assign(sample,{x,y,time:res.time,vx:0,vy:0});
-    Object.assign(cur,{x,y,on:true});
-  }else if(gap>0){
-    const dx=x-sample.x,dy=y-sample.y,d=Math.hypot(dx,dy);
-    const weight=d<2 ? .24 : d<6 ? .66 : 1;
-    const velocity=d>Math.min(W,H)*.24||d<3?0:.72;
-    sample.vx=velocity*(dx/gap+.35*sample.vx);
-    sample.vy=velocity*(dy/gap+.35*sample.vy);
-    sample.x+=dx*weight;sample.y+=dy*weight;sample.time=res.time;
-  }
-  const lead=mode==='draw'?0:Math.min(36,Math.max(0,now-res.time-6));
-  const offset=Math.min(lead,22/Math.max(.001,Math.hypot(sample.vx,sample.vy)));
-  const k=1-Math.exp(-125*dt);
-  cur.x+=(sample.x+sample.vx*offset-cur.x)*k;
-  cur.y+=(sample.y+sample.vy*offset-cur.y)*k;
+// Filter camera samples once per inference. Animate the result at display refresh.
+const stabilizer=$('#stability');
+try{
+ const saved=localStorage.getItem('sk-stability');
+ if(['0','1','2','3'].includes(saved))stabilizer.value=saved;
+}catch{}
+let strength=Number(stabilizer.value);
+stabilizer.onchange=()=>{
+ strength=Number(stabilizer.value);
+ try{localStorage.setItem('sk-stability',String(strength))}catch{}
+};
+const sample={time:-1,x:0,y:0,held:false,ox:0,oy:0};
+function radius(){
+ const scale=Math.min(1.6,Math.max(.85,Math.min(W,H)/390));
+ return [0,4,8,13][strength]*scale*(mode==='draw' ? .42 : 1);
+}
+function moveCursor(P,dt,closing){
+ const gap=res.time-sample.time;
+ if(!cur.on||gap<0||gap>250||sample.w!==W||sample.h!==H){
+   Object.assign(sample,{x:P[8][0],y:P[8][1],time:res.time,w:W,h:H,held:false});
+   Object.assign(cur,{x:sample.x,y:sample.y,on:true});
+   return;
+ }
+ if(gap>0){
+   sample.time=res.time;
+   // Closing a pinch bends the index finger. Anchor the grip at the previous aim.
+   let x=P[8][0],y=P[8][1];
+   if(closing){
+     x=(x+P[4][0])*.5;y=(y+P[4][1])*.5;
+     if(!sample.held){
+       sample.ox=cur.x-x;sample.oy=cur.y-y;
+       sample.x=cur.x;sample.y=cur.y;
+     }
+     x+=sample.ox;y+=sample.oy;
+   }
+   sample.held=closing;
+   const dx=x-sample.x,dy=y-sample.y,d=Math.hypot(dx,dy);
+   const zone=radius()*(closing?1.2:1);
+   // Motion inside the resting radius cannot accumulate drift. Beyond it,
+   // gradually increase gain, reaching full speed for deliberate moves.
+   if(d>zone){
+     const u=zone?Math.min(1,(d-zone)/(zone*3)):1;
+     const gain=1-Math.exp(-gap*(.016+.15*u*u));
+     const step=(1-zone*(1-u)/d)*gain;
+     sample.x+=dx*step;sample.y+=dy*step;
+   }
+ }
+ const dx=sample.x-cur.x,dy=sample.y-cur.y,d=Math.hypot(dx,dy);
+ const speed=32+Math.min(115,d*1.35);
+ const k=(!strength||d<.25)?1:1-Math.exp(-speed*dt);
+ cur.x+=dx*k;cur.y+=dy*k;
 }
 const cur = {x: 0, y: 0, on: false};
 let pinching = false, hoverEl = null, pend = null;
@@ -1180,7 +1222,8 @@ function handle(dt){
   const ext = (t, p) => dist(P[0], P[t]) > dist(P[0], P[p]) * 1.12;
   const pointing = ext(8, 6) && !ext(12, 10) && !ext(16, 14) && pd > .42;
 
-  moveCursor(P,dt);
+  const closing=(pinching&&pd<=.55)||(pinchArmed&&pd<.33);
+  moveCursor(P,dt,closing);
   // A hand entering the frame already pinched must not activate anything.
   if(pd>.55){
     if(pinching)pinchEnd();
@@ -1201,8 +1244,11 @@ function handle(dt){
   if (drag && pinching && !touchDrag){
     const H2 = hands[1];
     if (H2 && dist(H2[4], H2[8]) / (dist(H2[0], H2[9]) || 1) < .36) twoHandScale(Math.max(30, dist([cur.x, cur.y], [(H2[4][0] + H2[8][0]) / 2, (H2[4][1] + H2[8][1]) / 2])));
-    else drag.span0 = 0;
-    dragTo(cur.x, cur.y);
+    else {drag.span0=0;drag.span=0;}
+    if(drag.lastX!==cur.x||drag.lastY!==cur.y||drag.lastSpan!==drag.span){
+      drag.lastX=cur.x;drag.lastY=cur.y;drag.lastSpan=drag.span;
+      dragTo(cur.x,cur.y);
+    }
   }
   if(!pinching){
     const candidate=pick(cur.x,cur.y);
